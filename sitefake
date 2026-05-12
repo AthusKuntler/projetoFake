@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VeriBot — Detector de Fake News</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f5f4f0;
+    --surface: #ffffff;
+    --border: rgba(0,0,0,0.1);
+    --text: #1a1a1a;
+    --muted: #666;
+    --radius: 12px;
+    --green-bg: #eaf3de;
+    --green-border: #639922;
+    --green-text: #27500a;
+    --green-mid: #639922;
+    --red-bg: #fcebeb;
+    --red-border: #a32d2d;
+    --red-text: #501313;
+    --red-mid: #e24b4a;
+    --blue-bg: #e6f1fb;
+    --blue-text: #185fa5;
+    --blue-border: #378add;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1e;
+      --surface: #2c2c2e;
+      --border: rgba(255,255,255,0.1);
+      --text: #f0f0f0;
+      --muted: #aaa;
+      --green-bg: #173404;
+      --green-border: #639922;
+      --green-text: #c0dd97;
+      --red-bg: #501313;
+      --red-border: #e24b4a;
+      --red-text: #f7c1c1;
+      --blue-bg: #042c53;
+      --blue-text: #85b7eb;
+      --blue-border: #378add;
+    }
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 1.5rem 1rem 3rem;
+  }
+
+  .container {
+    max-width: 680px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  /* ─── HEADER ─── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .logo { display: flex; align-items: center; gap: 10px; }
+
+  .logo-icon {
+    width: 40px; height: 40px;
+    background: var(--text);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--surface);
+    font-size: 20px;
+  }
+
+  .logo h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.3px; }
+  .logo p  { font-size: 12px; color: var(--muted); margin-top: 1px; }
+
+  /* ─── BT BUTTON ─── */
+  .bt-btn {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 15px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+
+  .bt-btn:hover { background: var(--bg); }
+
+  .bt-btn .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: background 0.3s;
+  }
+
+  .bt-btn.connecting { border-color: var(--blue-border); color: var(--blue-text); }
+  .bt-btn.connecting .dot { background: var(--blue-border); animation: pulse 1s infinite; }
+
+  .bt-btn.connected { border-color: var(--green-border); color: var(--green-text); }
+  .bt-btn.connected .dot { background: var(--green-mid); }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* ─── CARDS ─── */
+  .card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    padding: 1.25rem;
+  }
+
+  .card-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--muted);
+    margin-bottom: 0.75rem;
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 150px;
+    resize: vertical;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.875rem;
+    font-size: 14px;
+    font-family: inherit;
+    color: var(--text);
+    background: var(--bg);
+    outline: none;
+    line-height: 1.6;
+    transition: border-color 0.15s;
+    -webkit-appearance: none;
+  }
+
+  textarea:focus { border-color: rgba(0,0,0,0.3); }
+  textarea::placeholder { color: var(--muted); }
+
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 0.875rem;
+    flex-wrap: wrap;
+  }
+
+  .char-count { font-size: 12px; color: var(--muted); }
+
+  .analyze-btn {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 10px 22px;
+    background: var(--text);
+    color: var(--surface);
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.15s;
+    -webkit-appearance: none;
+  }
+
+  .analyze-btn:hover  { opacity: 0.85; }
+  .analyze-btn:active { opacity: 0.7; }
+  .analyze-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ─── LOADING ─── */
+  .loading-box {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    padding: 1rem 1.25rem;
+    border-radius: var(--radius);
+    background: var(--blue-bg);
+    color: var(--blue-text);
+    font-size: 14px;
+    font-weight: 500;
+    border: 1px solid var(--blue-border);
+  }
+
+  .loading-box.active { display: flex; }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spin { animation: spin 0.8s linear infinite; display: inline-block; }
+
+  /* ─── RESULT ─── */
+  .result-card {
+    border-radius: var(--radius);
+    border: 1.5px solid;
+    padding: 1.25rem;
+    display: none;
+  }
+
+  .result-card.verdadeira { background: var(--green-bg); border-color: var(--green-border); display: block; }
+  .result-card.falsa      { background: var(--red-bg);   border-color: var(--red-border);   display: block; }
+
+  .verdict-header { display: flex; align-items: center; gap: 12px; margin-bottom: 1rem; }
+
+  .verdict-icon {
+    width: 46px; height: 46px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; flex-shrink: 0;
+  }
+
+  .verdadeira .verdict-icon { background: var(--green-border); color: #fff; }
+  .falsa      .verdict-icon { background: var(--red-mid);      color: #fff; }
+
+  .verdict-meta .label {
+    font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 1px; opacity: 0.7;
+  }
+
+  .verdict-meta .title { font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
+
+  .verdadeira .verdict-meta .label,
+  .verdadeira .verdict-meta .title { color: var(--green-text); }
+  .falsa      .verdict-meta .label,
+  .falsa      .verdict-meta .title { color: var(--red-text); }
+
+  .conf-row {
+    display: flex; justify-content: space-between;
+    font-size: 12px; margin-bottom: 5px;
+  }
+
+  .verdadeira .conf-row { color: var(--green-text); }
+  .falsa      .conf-row { color: var(--red-text); }
+
+  .conf-bar {
+    height: 5px; border-radius: 99px;
+    background: rgba(0,0,0,0.1); margin-bottom: 1rem; overflow: hidden;
+  }
+
+  .conf-fill { height: 100%; border-radius: 99px; transition: width 0.8s ease; }
+  .verdadeira .conf-fill { background: var(--green-border); }
+  .falsa      .conf-fill { background: var(--red-mid); }
+
+  .motivo {
+    font-size: 14px; line-height: 1.6; margin-bottom: 1rem;
+  }
+
+  .verdadeira .motivo { color: var(--green-text); }
+  .falsa      .motivo { color: var(--red-text); }
+
+  .sinais-label {
+    font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.8px;
+    opacity: 0.7; margin-bottom: 0.5rem;
+  }
+
+  .verdadeira .sinais-label { color: var(--green-text); }
+  .falsa      .sinais-label { color: var(--red-text); }
+
+  .sinais-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+
+  .sinais-list li {
+    font-size: 13px; display: flex;
+    align-items: flex-start; gap: 6px;
+  }
+
+  .sinais-list li i { margin-top: 1px; flex-shrink: 0; }
+
+  .verdadeira .sinais-list li { color: var(--green-text); }
+  .falsa      .sinais-list li { color: var(--red-text); }
+
+  /* ─── BT STATUS BAR ─── */
+  .bt-status {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .bt-status i { font-size: 22px; color: var(--muted); flex-shrink: 0; }
+  .bt-status .info p:first-child { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+  .bt-status .info p:last-child  { font-size: 12px; color: var(--muted); }
+
+  .bt-status.connected i { color: var(--green-mid); }
+
+  /* ─── NOTICE ─── */
+  .notice {
+    background: var(--blue-bg);
+    border: 1px solid var(--blue-border);
+    border-radius: var(--radius);
+    padding: 0.875rem 1rem;
+    font-size: 13px;
+    color: var(--blue-text);
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    line-height: 1.5;
+  }
+
+  .notice i { flex-shrink: 0; margin-top: 1px; font-size: 16px; }
+
+  .footer-note {
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="logo">
+      <div class="logo-icon"><i class="ti ti-shield-check"></i></div>
+      <div>
+        <h1>VeriBot</h1>
+        <p>Detector de Fake News com micro:bit</p>
+      </div>
+    </div>
+    <button class="bt-btn" id="btBtn" onclick="toggleBluetooth()">
+      <span class="dot"></span>
+      <i class="ti ti-bluetooth" aria-hidden="true"></i>
+      <span id="btLabel">Conectar micro:bit</span>
+    </button>
+  </header>
+
+  <div class="notice">
+    <i class="ti ti-info-circle"></i>
+    <span>Use o <strong>Chrome para Android</strong>. Abra esta página no celular, conecte ao micro:bit via Bluetooth e cole a notícia abaixo.</span>
+  </div>
+
+  <div class="bt-status" id="btStatus">
+    <i class="ti ti-bluetooth-off"></i>
+    <div class="info">
+      <p>micro:bit Bluetooth</p>
+      <p id="btStatusMsg">Desconectado — toque em "Conectar micro:bit" acima</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-label">Cole a notícia para analisar</div>
+    <textarea id="newsText"
+      placeholder="Cole aqui o texto da notícia, manchete ou publicação que deseja verificar..."
+      oninput="updateCount()"></textarea>
+    <div class="row">
+      <span class="char-count"><span id="charCount">0</span> caracteres</span>
+      <button class="analyze-btn" id="analyzeBtn" onclick="analyze()">
+        <i class="ti ti-scan"></i> Analisar Notícia
+      </button>
+    </div>
+  </div>
+
+  <div class="loading-box" id="loadingBox">
+    <i class="ti ti-loader spin"></i>
+    Analisando com inteligência artificial...
+  </div>
+
+  <div class="result-card" id="resultCard">
+    <div class="verdict-header">
+      <div class="verdict-icon" id="verdictIcon"></div>
+      <div class="verdict-meta">
+        <div class="label">Veredicto</div>
+        <div class="title" id="verdictTitle"></div>
+      </div>
+    </div>
+
+    <div class="conf-row">
+      <span>Confiança da análise</span>
+      <span id="confidenceVal"></span>
+    </div>
+    <div class="conf-bar">
+      <div class="conf-fill" id="confidenceFill" style="width:0%"></div>
+    </div>
+
+    <p class="motivo" id="motivoText"></p>
+
+    <div class="sinais-label">Sinais identificados</div>
+    <ul class="sinais-list" id="sinaisList"></ul>
+  </div>
+
+  <p class="footer-note">iOS (iPhone/iPad) não suporta Web Bluetooth — use um Android com Chrome.</p>
+
+</div>
+
+<script>
+// ─── Nordic UART Service (BLE UART que o micro:bit usa) ───
+const UART_SERVICE = '6e400001-b5b3-f393-e0a9-e50e24dcca9e';
+const UART_TX_CHAR = '6e400002-b5b3-f393-e0a9-e50e24dcca9e'; // Celular → micro:bit
+
+const SYSTEM_PROMPT = `Você é um detector especializado em fake news para fins educacionais. Analise o texto fornecido e determine se é uma notícia verdadeira ou falsa.
+
+Responda APENAS com um JSON válido, sem nenhum texto fora do JSON, sem \`\`\`, no seguinte formato exato:
+{
+  "veredicto": "VERDADEIRA",
+  "confianca": 85,
+  "motivo": "Explicação objetiva em 1-2 frases sobre o porquê do veredicto.",
+  "sinais": ["Sinal 1 identificado no texto", "Sinal 2", "Sinal 3"]
+}
+Regras: veredicto deve ser "VERDADEIRA" ou "FALSA"; confianca de 0 a 100; sinais com 2 a 4 itens.`;
+
+let btDevice = null;
+let txCharacteristic = null;
+let connected = false;
+
+function updateCount() {
+  document.getElementById('charCount').textContent =
+    document.getElementById('newsText').value.length;
+}
+
+async function toggleBluetooth() {
+  if (connected) { await disconnect(); return; }
+  await connectBluetooth();
+}
+
+async function connectBluetooth() {
+  if (!navigator.bluetooth) {
+    alert('Web Bluetooth não suportado.\nUse o Chrome para Android.\n(iOS/Safari não suportam.)');
+    return;
+  }
+
+  const btn = document.getElementById('btBtn');
+  btn.classList.add('connecting');
+  document.getElementById('btLabel').textContent = 'Conectando...';
+
+  try {
+    btDevice = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: 'BBC micro:bit' }],
+      optionalServices: [UART_SERVICE]
+    });
+
+    btDevice.addEventListener('gattserverdisconnected', onDisconnected);
+
+    const server  = await btDevice.gatt.connect();
+    const service = await server.getPrimaryService(UART_SERVICE);
+    txCharacteristic = await service.getCharacteristic(UART_TX_CHAR);
+
+    connected = true;
+    btn.classList.remove('connecting');
+    btn.classList.add('connected');
+    document.getElementById('btLabel').textContent = btDevice.name || 'micro:bit Conectado';
+
+    const statusEl = document.getElementById('btStatus');
+    statusEl.classList.add('connected');
+    statusEl.querySelector('i').className = 'ti ti-bluetooth';
+    document.getElementById('btStatusMsg').textContent =
+      'Conectado via Bluetooth — pronto para receber sinais';
+
+  } catch (e) {
+    btn.classList.remove('connecting');
+    document.getElementById('btLabel').textContent = 'Conectar micro:bit';
+    if (e.name !== 'NotFoundError') {
+      document.getElementById('btStatusMsg').textContent = 'Erro: ' + e.message;
+    }
+  }
+}
+
+function onDisconnected() {
+  connected = false;
+  txCharacteristic = null;
+  const btn = document.getElementById('btBtn');
+  btn.classList.remove('connected', 'connecting');
+  document.getElementById('btLabel').textContent = 'Conectar micro:bit';
+  const statusEl = document.getElementById('btStatus');
+  statusEl.classList.remove('connected');
+  statusEl.querySelector('i').className = 'ti ti-bluetooth-off';
+  document.getElementById('btStatusMsg').textContent =
+    'Desconectado — toque em "Conectar micro:bit" acima';
+}
+
+async function disconnect() {
+  if (btDevice && btDevice.gatt.connected) {
+    btDevice.gatt.disconnect();
+  }
+}
+
+async function sendToMicrobit(signal) {
+  if (!txCharacteristic) return;
+  try {
+    const data = new TextEncoder().encode(signal + '\n');
+    await txCharacteristic.writeValue(data);
+  } catch (e) {
+    console.warn('Erro Bluetooth:', e);
+  }
+}
+
+async function analyze() {
+  const text = document.getElementById('newsText').value.trim();
+  if (!text) { alert('Cole o texto da notícia antes de analisar.'); return; }
+
+  const btn = document.getElementById('analyzeBtn');
+  btn.disabled = true;
+  document.getElementById('loadingBox').classList.add('active');
+  document.getElementById('resultCard').className = 'result-card';
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: SYSTEM_PROMPT,
+        messages: [{ role: 'user', content: text }]
+      })
+    });
+
+    const data   = await res.json();
+    const raw    = data.content.map(c => c.text || '').join('');
+    const clean  = raw.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+
+    showResult(parsed);
+    await sendToMicrobit(parsed.veredicto === 'VERDADEIRA' ? 'V' : 'F');
+
+  } catch (e) {
+    alert('Erro na análise: ' + e.message);
+    console.error(e);
+  } finally {
+    btn.disabled = false;
+    document.getElementById('loadingBox').classList.remove('active');
+  }
+}
+
+function showResult(data) {
+  const isTrue = data.veredicto === 'VERDADEIRA';
+  const card   = document.getElementById('resultCard');
+  card.className = 'result-card ' + (isTrue ? 'verdadeira' : 'falsa');
+
+  document.getElementById('verdictIcon').innerHTML = isTrue
+    ? '<i class="ti ti-check"></i>'
+    : '<i class="ti ti-x"></i>';
+
+  document.getElementById('verdictTitle').textContent =
+    isTrue ? 'Verdadeira' : 'Fake News';
+
+  const conf = Math.min(100, Math.max(0, parseInt(data.confianca) || 0));
+  document.getElementById('confidenceVal').textContent = conf + '%';
+  setTimeout(() => {
+    document.getElementById('confidenceFill').style.width = conf + '%';
+  }, 50);
+
+  document.getElementById('motivoText').textContent = data.motivo || '';
+
+  const list = document.getElementById('sinaisList');
+  list.innerHTML = '';
+  const icon = isTrue ? 'ti-circle-check' : 'ti-alert-circle';
+  (data.sinais || []).forEach(s => {
+    const li = document.createElement('li');
+    li.innerHTML = `<i class="ti ${icon}" aria-hidden="true"></i><span>${s}</span>`;
+    list.appendChild(li);
+  });
+}
+</script>
+</body>
+</html>
